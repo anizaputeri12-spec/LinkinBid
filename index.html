@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkinBid - Dashboard Pengguna</title>
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Konfigurasi Font & Theme -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-linkinbid': '#4F46E5', // Indigo 600
+                        'secondary-bg': '#F1F5F9', // Slate 100
+                        'accent-green': '#10B981', // Emerald 500
+                        'accent-red': '#EF4444', // Red 500
+                        'accent-blue': '#3B82F6', // Blue 500
+                        'accent-purple': '#8B5CF6', // Violet 500
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Gaya kustom untuk memastikan latar belakang bersih */
+        body {
+            background-color: #F8FAFC; /* Slate 50 */
+        }
+        /* Style untuk Modal */
+        .modal {
+            transition: opacity 0.3s ease-in-out;
+        }
+        /* Style untuk drag handle sub-link */
+        .drag-handle {
+            cursor: grab;
+        }
+        .dragging {
+            opacity: 0.5;
+            transform: scale(1.02);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="font-sans text-gray-800 min-h-screen">
+
+    <!-- Header / Navbar -->
+    <header class="bg-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-extrabold text-primary-linkinbid">LinkinBid Dashboard</h1>
+            <div id="auth-status" class="text-xs text-gray-500 flex items-center">
+                <span id="loading-spinner" class="animate-spin h-4 w-4 mr-2 text-primary-linkinbid hidden">
+                    <!-- Icon SVG Loading -->
+                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0020 10V5m-4.59 2.59l-2.11 2.11M8 17.41l2.11-2.11"></path></svg>
+                </span>
+                <span id="user-info">Memuat sesi...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama Dashboard -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Bagian Kontrol dan Statistik Singkat -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 bg-white p-6 rounded-xl shadow-lg border border-gray-100">
+            <h2 class="text-3xl font-bold text-gray-700 mb-4 md:mb-0">Daftar Link Anda</h2>
+            <button id="create-new-link-btn" class="bg-accent-green hover:bg-green-600 text-white font-semibold py-3 px-6 rounded-lg shadow-md transition duration-150 ease-in-out transform hover:scale-[1.02]">
+                + Buat Link Baru
+            </button>
+        </div>
+
+        <!-- Tabel Daftar Link -->
+        <div class="bg-white rounded-xl shadow-xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-secondary-bg">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Judul / Short Code</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipe</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Klik</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dibuat</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="links-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Data Link akan diisi oleh JavaScript -->
+                        <tr>
+                            <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500">
+                                <span id="loading-data-text">Memuat data link...</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+    </main>
+    
+    <!-- Modal untuk Form Pembuatan/Pengeditan Link Baru -->
+    <div id="create-link-modal" class="modal fixed inset-0 bg-gray-900 bg-opacity-75 flex items-start justify-center p-4 py-10 z-50 hidden opacity-0 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg transform transition-all duration-300">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4 border-b pb-3">
+                    <h3 id="modal-title" class="text-xl font-bold text-gray-700">Buat Link LinkinBid Baru</h3>
+                    <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600">
+                        <!-- Close Icon (X) -->
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                
+                <form id="new-link-form">
+                    <!-- HIDDEN FIELD UNTUK ID EDIT -->
+                    <input type="hidden" id="link-id-to-edit" name="link-id-to-edit" value="">
+                    
+                    <!-- Pilihan Tipe Link -->
+                    <div class="mb-5">
+                        <label for="link-type" class="block text-sm font-medium text-gray-700 mb-1">Pilih Tipe Link</label>
+                        <select id="link-type" name="link-type" required class="mt-1 block w-full py-3 px-3 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-primary-linkinbid focus:border-primary-linkinbid sm:text-sm">
+                            <option value="GROUP">Multi-Link (Halaman Kumpulan Link)</option>
+                            <option value="SINGLE">Shortener (Link Pendek Biasa)</option>
+                        </select>
+                    </div>
+
+                    <!-- Judul Link (Untuk GROUP dan SINGLE) -->
+                    <div class="mb-5">
+                        <label for="link-title" class="block text-sm font-medium text-gray-700 mb-1">Judul Link/Halaman</label>
+                        <input type="text" id="link-title" name="link-title" required placeholder="Contoh: Koleksi Baju Lebaran Pilihan" 
+                               class="mt-1 block w-full py-3 px-3 border border-gray-300 rounded-lg shadow-sm focus:ring-primary-linkinbid focus:border-primary-linkinbid">
+                    </div>
+
+                    <!-- Short Code (Slug) -->
+                    <div class="mb-5">
+                        <label for="short-code" class="block text-sm font-medium text-gray-700 mb-1">Short Code (URL Kustom)</label>
+                        <div class="flex items-center">
+                            <span class="inline-flex items-center px-3 py-3 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-500 sm:text-sm">
+                                linkin.bid/
+                            </span>
+                            <input type="text" id="short-code" name="short-code" required placeholder="contoh-link-anda" 
+                                   class="flex-1 block w-full min-w-0 rounded-none rounded-r-lg py-3 px-3 border border-gray-300 shadow-sm focus:ring-primary-linkinbid focus:border-primary-linkinbid">
+                            <button type="button" id="generate-slug-btn" class="ml-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-1.5 px-3 rounded-lg text-sm transition">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0020 10V5m-4.59 2.59l-2.11 2.11M8 17.41l2.11-2.11"></path></svg>
+                            </button>
+                        </div>
+                        <p id="short-code-warning" class="text-xs text-red-500 mt-1 hidden">Perubahan Short Code dapat merusak link yang sudah dibagikan.</p>
+                    </div>
+
+                    <!-- Kolom Khusus Tipe SINGLE (Shortener) -->
+                    <div id="single-link-fields" class="mb-5 border border-gray-200 p-4 rounded-lg bg-secondary-bg">
+                        <label for="target-url" class="block text-sm font-medium text-gray-700 mb-1">URL Tujuan Affiliate (Hanya Shortener)</label>
+                        <input type="url" id="target-url" name="target-url" placeholder="https://shopee.co.id/produk?aff_id=..." 
+                               class="mt-1 block w-full py-3 px-3 border border-gray-300 rounded-lg shadow-sm focus:ring-primary-linkinbid focus:border-primary-linkinbid">
+                    </div>
+                    
+                    <!-- Kolom Khusus Tipe GROUP (Multi-Link) -->
+                    <div id="group-link-fields" class="mb-5 border border-gray-200 p-4 rounded-lg bg-secondary-bg hidden">
+                         <label for="link-description" class="block text-sm font-medium text-gray-700 mb-1">Deskripsi Halaman LinkinBid</label>
+                         <textarea id="link-description" name="link-description" rows="3" placeholder="Deskripsi singkat yang dilihat pengunjung di halaman Multi-Link" 
+                                class="mt-1 block w-full py-3 px-3 border border-gray-300 rounded-lg shadow-sm focus:ring-primary-linkinbid focus:border-primary-linkinbid"></textarea>
+                         <p class="text-xs text-gray-500 mt-2">Catatan: Sub-link akan ditambahkan setelah link ini dibuat.</p>
+                    </div>
+
+                    <!-- Pesan Error -->
+                    <div id="form-error-message" class="text-accent-red text-sm mb-4 hidden"></div>
+
+                    <!-- Tombol Submit -->
+                    <button type="submit" id="submit-link-btn" class="w-full bg-primary-linkinbid hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg shadow-lg transition duration-150 ease-in-out transform active:scale-[0.98]">
+                        <span id="submit-text">Simpan Link Baru</span>
+                        <span id="submit-spinner" class="hidden">Memproses...</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- Akhir Modal Create/Edit -->
+    
+    <!-- Modal Konfirmasi Hapus (Delete Confirmation) -->
+    <div id="delete-confirm-modal" class="modal fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50 hidden opacity-0">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm transform transition-all duration-300 p-6 text-center">
+            <h4 class="text-xl font-bold text-gray-700 mb-2">Konfirmasi Penghapusan</h4>
+            <p id="delete-modal-text" class="text-gray-600 mb-6">Apakah Anda yakin ingin menghapus link ini?</p>
+            <div class="flex justify-around">
+                <button id="cancel-delete-btn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition">Batal</button>
+                <button id="confirm-delete-btn" class="bg-accent-red hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-lg transition">Hapus Permanen</button>
+            </div>
+        </div>
+    </div>
+    <!-- Akhir Modal Delete -->
+    
+    <!-- Modal Manajemen Sub-Link -->
+    <div id="sub-link-modal" class="modal fixed inset-0 bg-gray-900 bg-opacity-75 flex items-start justify-center p-4 py-10 z-50 hidden opacity-0 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl transform transition-all duration-300">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4 border-b pb-3">
+                    <h3 id="sub-link-modal-title" class="text-xl font-bold text-gray-700">Kelola Sub-Link untuk: [Judul Link]</h3>
+                    <button id="close-sub-link-modal-btn" class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="flex flex-col md:flex-row gap-6">
+                    <!-- Kolom Kiri: Form Tambah/Edit Sub-Link -->
+                    <div class="md:w-1/3">
+                        <h4 id="sub-link-form-title" class="text-lg font-semibold mb-3">Tambah Sub-Link Baru</h4>
+                        <form id="sub-link-form" class="space-y-4 p-4 bg-secondary-bg rounded-lg">
+                            <input type="hidden" id="current-group-id" value="">
+                            <input type="hidden" id="current-sub-link-id" value="">
+
+                            <div>
+                                <label for="sub-link-title" class="block text-sm font-medium text-gray-700">Judul Tautan</label>
+                                <input type="text" id="sub-link-title" required placeholder="Contoh: Baju Gamis Diskon 50%" 
+                                       class="mt-1 block w-full py-2 px-3 border border-gray-300 rounded-md focus:ring-accent-blue focus:border-accent-blue">
+                            </div>
+
+                            <div>
+                                <label for="sub-link-url" class="block text-sm font-medium text-gray-700">URL Affiliate</label>
+                                <input type="url" id="sub-link-url" required placeholder="https://tokped.com/aff/..." 
+                                       class="mt-1 block w-full py-2 px-3 border border-gray-300 rounded-md focus:ring-accent-blue focus:border-accent-blue">
+                            </div>
+                            
+                            <div class="flex items-center">
+                                <input type="checkbox" id="sub-link-enabled" checked 
+                                       class="h-4 w-4 text-accent-blue border-gray-300 rounded focus:ring-accent-blue">
+                                <label for="sub-link-enabled" class="ml-2 block text-sm text-gray-900">Aktif (Tampilkan)</label>
+                            </div>
+
+                            <button type="submit" id="sub-link-submit-btn" class="w-full bg-accent-blue hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-150">
+                                <span id="sub-link-submit-text">Tambah Link</span>
+                            </button>
+                            <button type="button" id="sub-link-cancel-edit-btn" class="w-full bg-gray-400 hover:bg-gray-500 text-white font-semibold py-2 px-4 rounded-lg transition duration-150 hidden">
+                                Batalkan Edit
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Kolom Kanan: Daftar Sub-Link -->
+                    <div class="md:w-2/3">
+                        <h4 class="text-lg font-semibold mb-3">Daftar Link Aktif</h4>
+                        <div id="sub-links-list" class="space-y-2">
+                            <!-- Sub-Link akan dirender di sini -->
+                            <p class="text-sm text-gray-500" id="sub-link-list-empty">Memuat sub-link...</p>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-4">Tips: Seret dan lepas (Drag & Drop) untuk mengubah urutan.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Akhir Modal Manajemen Sub-Link -->
+    
+    <!-- Modal Analytics -->
+    <div id="analytics-modal" class="modal fixed inset-0 bg-gray-900 bg-opacity-75 flex items-start justify-center p-4 py-10 z-50 hidden opacity-0 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl transform transition-all duration-300">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4 border-b pb-3">
+                    <h3 id="analytics-modal-title" class="text-xl font-bold text-gray-700">Analitik Klik untuk: [Link Title]</h3>
+                    <button id="close-analytics-modal-btn" class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                
+                <div class="space-y-6">
+                    <!-- Summary Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-secondary-bg p-4 rounded-lg shadow-inner">
+                            <p class="text-sm font-medium text-gray-500">Total Semua Klik</p>
+                            <p id="total-clicks-summary" class="text-3xl font-extrabold text-primary-linkinbid">0</p>
+                        </div>
+                        <div class="bg-secondary-bg p-4 rounded-lg shadow-inner">
+                            <p class="text-sm font-medium text-gray-500">Klik Unik (Simulasi)</p>
+                            <p id="unique-clicks-summary" class="text-3xl font-extrabold text-accent-green">0</p>
+                        </div>
+                        <div class="bg-secondary-bg p-4 rounded-lg shadow-inner">
+                            <p class="text-sm font-medium text-gray-500">Sub-Link Terbanyak Diklik</p>
+                            <p id="top-sublink-summary" class="text-lg font-semibold text-gray-700 truncate">N/A</p>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Clicks Table -->
+                    <div>
+                        <h4 class="text-lg font-semibold mb-3 border-b pb-2">Log Klik Terbaru (Maks. 50)</h4>
+                        <div class="bg-white rounded-lg shadow overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Waktu</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Sub-Link</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Perangkat & Browser</th>
+                                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Geo (Simulasi)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detailed-clicks-body" class="divide-y divide-gray-200">
+                                    <!-- Data will be loaded here -->
+                                </tbody>
+                            </table>
+                            <div id="no-clicks-message" class="p-4 text-center text-gray-500 hidden">Belum ada data klik yang tercatat.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Akhir Modal Analytics -->
+    
+    <!-- Footer Branding -->
+    <footer class="mt-8 w-full p-4 text-center text-gray-400 text-sm">
+        LinkinBid - Aplikasi Affiliate Link Manager
+    </footer>
+
+    <!-- Skrip Firebase & Logika Aplikasi -->
+    <script type="module">
+        // Import modul Firebase dan Firestore
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        // Import tambahan: getDocs, orderBy, limit untuk Analitik
+        import { getFirestore, collection, onSnapshot, addDoc, serverTimestamp, setLogLevel, query, where, doc, getDoc, updateDoc, deleteDoc, getDocs, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ** KONFIGURASI DAN INICIALISASI FIREBASE WAJIB **
+        setLogLevel('debug');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, db, auth;
+        let userId = null;
+        
+        // ** PATH UNTUK DATA PUBLIC YANG DAPAT DIAKSES OLEH VIEWER **
+        const PUBLIC_LINKS_PATH = `/artifacts/${appId}/public/data/group_links`;
+
+        // Elemen Dashboard
+        const linksTableBody = document.getElementById('links-table-body');
+        const userInfoSpan = document.getElementById('user-info');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const loadingDataText = document.getElementById('loading-data-text');
+        
+        // Elemen Modal Create/Edit
+        const createLinkModal = document.getElementById('create-link-modal');
+        const createNewLinkBtn = document.getElementById('create-new-link-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const newLinkForm = document.getElementById('new-link-form');
+        const linkTypeSelect = document.getElementById('link-type');
+        const singleLinkFields = document.getElementById('single-link-fields');
+        const groupLinkFields = document.getElementById('group-link-fields');
+        const submitLinkBtn = document.getElementById('submit-link-btn');
+        const submitText = document.getElementById('submit-text');
+        const submitSpinner = document.getElementById('submit-spinner');
+        const formErrorMessage = document.getElementById('form-error-message');
+        const shortCodeInput = document.getElementById('short-code');
+        const generateSlugBtn = document.getElementById('generate-slug-btn');
+        const modalTitle = document.getElementById('modal-title');
+        const linkIdToEdit = document.getElementById('link-id-to-edit');
+        const shortCodeWarning = document.getElementById('short-code-warning');
+
+        // Elemen Modal Delete
+        const deleteConfirmModal = document.getElementById('delete-confirm-modal');
+        const deleteModalText = document.getElementById('delete-modal-text');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        let currentLinkToDelete = null; 
+
+        // Elemen Modal Sub-Link
+        const subLinkModal = document.getElementById('sub-link-modal');
+        const closeSubLinkModalBtn = document.getElementById('close-sub-link-modal-btn');
+        const subLinkModalTitle = document.getElementById('sub-link-modal-title');
+        const subLinkList = document.getElementById('sub-links-list');
+        const subLinkListEmpty = document.getElementById('sub-link-list-empty');
+        const subLinkSubmitBtn = document.getElementById('sub-link-submit-btn');
+        const subLinkSubmitText = document.getElementById('sub-link-submit-text');
+        const subLinkCancelEditBtn = document.getElementById('sub-link-cancel-edit-btn');
+        const subLinkTitleInput = document.getElementById('sub-link-title');
+        const subLinkUrlInput = document.getElementById('sub-link-url');
+        const subLinkEnabledInput = document.getElementById('sub-link-enabled');
+        const currentGroupIdInput = document.getElementById('current-group-id');
+        const currentSubLinkIdInput = document.getElementById('current-sub-link-id');
+        const subLinkFormTitle = document.getElementById('sub-link-form-title');
+        let currentSubLinksData = []; // Menyimpan array sub-link yang sedang aktif
+        let currentGroupLinkDocRef = null; // Menyimpan referensi dokumen Group Link induk
+
+        // Elemen Modal Analytics BARU
+        const analyticsModal = document.getElementById('analytics-modal');
+        const closeAnalyticsModalBtn = document.getElementById('close-analytics-modal-btn');
+        const analyticsModalTitle = document.getElementById('analytics-modal-title');
+        const totalClicksSummary = document.getElementById('total-clicks-summary');
+        const uniqueClicksSummary = document.getElementById('unique-clicks-summary');
+        const topSublinkSummary = document.getElementById('top-sublink-summary');
+        const detailedClicksBody = document.getElementById('detailed-clicks-body');
+        const noClicksMessage = document.getElementById('no-clicks-message');
+        
+        // UTILITY FUNCTIONS
+
+        // Fungsi untuk menghasilkan ID acak
+        function generateUniqueId() {
+            return Math.random().toString(36).substring(2, 9);
+        }
+
+        // Fungsi untuk menghasilkan Short Code acak (6 karakter)
+        function generateRandomShortCode() {
+            const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let result = '';
+            for (let i = 0; i < 6; i++) {
+                result += characters.charAt(Math.floor(Math.random() * characters.length));
+            }
+            return result;
+        }
+
+        // Fungsi untuk menormalisasi string menjadi slug
+        function slugify(text) {
+            return text.toString().toLowerCase()
+                .trim()
+                .replace(/\s+/g, '-')
+                .replace(/[^\w\-]+/g, '')
+                .replace(/\-\-+/g, '-');
+        }
+
+        // UI MODAL HANDLERS (Create/Edit Link Utama)
+        function openModal(isEdit = false) {
+            if (!userId) {
+                alert('Sesi pengguna belum dimuat. Silakan tunggu.');
+                return;
+            }
+            
+            if (!isEdit) {
+                modalTitle.textContent = "Buat Link LinkinBid Baru";
+                submitText.textContent = "Simpan Link Baru";
+                linkIdToEdit.value = '';
+                newLinkForm.reset();
+                linkTypeSelect.disabled = false;
+                linkTypeSelect.value = 'GROUP';
+                shortCodeInput.value = generateRandomShortCode();
+            } else {
+                 linkTypeSelect.disabled = true;
+                 shortCodeWarning.classList.remove('hidden');
+            }
+            
+            toggleLinkFields();
+            formErrorMessage.classList.add('hidden');
+            
+            createLinkModal.classList.remove('hidden');
+            setTimeout(() => createLinkModal.classList.remove('opacity-0'), 10);
+        }
+
+        function closeModal() {
+            createLinkModal.classList.add('opacity-0');
+            newLinkForm.reset();
+            formErrorMessage.classList.add('hidden');
+            linkIdToEdit.value = '';
+            shortCodeWarning.classList.add('hidden');
+            setTimeout(() => createLinkModal.classList.add('hidden'), 300);
+        }
+
+        function openDeleteModal(linkId, title) {
+            if (!userId) return;
+            currentLinkToDelete = linkId;
+            deleteModalText.textContent = `Anda yakin ingin menghapus permanen link "${title}"? Aksi ini tidak dapat dibatalkan.`;
+            deleteConfirmModal.classList.remove('hidden');
+            setTimeout(() => deleteConfirmModal.classList.remove('opacity-0'), 10);
+        }
+
+        function closeDeleteModal() {
+            currentLinkToDelete = null;
+            deleteConfirmModal.classList.add('opacity-0');
+            setTimeout(() => deleteConfirmModal.classList.add('hidden'), 300);
+        }
+        
+        function toggleLinkFields() {
+            const type = linkTypeSelect.value;
+            
+            if (type === 'SINGLE') {
+                singleLinkFields.classList.remove('hidden');
+                groupLinkFields.classList.add('hidden');
+                document.getElementById('target-url').setAttribute('required', 'required');
+                document.getElementById('link-description').removeAttribute('required');
+            } else { // GROUP
+                singleLinkFields.classList.add('hidden');
+                groupLinkFields.classList.remove('hidden');
+                document.getElementById('target-url').removeAttribute('required');
+                document.getElementById('link-description').removeAttribute('required');
+            }
+        }
+        
+        // FIREBASE LOGIC (Init, Listener, Render Links Utama tetap sama)
+        async function initFirebase() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                loadingSpinner.classList.remove('hidden');
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    loadingSpinner.classList.add('hidden');
+                    if (user) {
+                        userId = user.uid;
+                        userInfoSpan.innerHTML = `<span class="font-bold">Status: Aktif</span> | User ID: <span class="text-primary-linkinbid break-all">${userId}</span>`;
+                        setupLinkListener(userId);
+                    } else {
+                        userId = null;
+                        userInfoSpan.textContent = 'Status: Tidak Terotentikasi';
+                        linksTableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Gagal memuat sesi pengguna.</td></tr>`;
+                    }
+                });
+
+            } catch (error) {
+                console.error("Kesalahan inisialisasi Firebase atau Autentikasi:", error);
+                loadingSpinner.classList.add('hidden');
+                userInfoSpan.textContent = `Error: ${error.message}`;
+            }
+        }
+        
+        function setupLinkListener(currentUserId) {
+            const linksCollectionRef = collection(db, PUBLIC_LINKS_PATH);
+            const userLinksQuery = query(linksCollectionRef, where('user_id', '==', currentUserId));
+            
+            onSnapshot(userLinksQuery, (snapshot) => {
+                const links = [];
+                snapshot.forEach(doc => {
+                    links.push({ id: doc.id, ...doc.data() });
+                });
+                renderLinks(links);
+            }, (error) => {
+                console.error("Kesalahan saat mengambil link:", error);
+                linksTableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Gagal mengambil data: ${error.message}</td></tr>`;
+            });
+        }
+        
+        function renderLinks(links) {
+            loadingDataText.classList.add('hidden');
+            
+            if (links.length === 0) {
+                linksTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-6 py-10 text-center text-gray-500">
+                            Anda belum memiliki link. Klik "Buat Link Baru" untuk memulai!
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const sortedLinks = links.sort((a, b) => (b.created_at?.toMillis() || 0) - (a.created_at?.toMillis() || 0));
+
+            const rowsHtml = sortedLinks.map(link => {
+                const linkType = link.type === 'GROUP' ? 'Multi-Link' : 'Shortener';
+                const linkClass = link.type === 'GROUP' ? 'bg-primary-linkinbid/10 text-primary-linkinbid' : 'bg-gray-400/10 text-gray-600';
+                const createdDate = link.created_at ? new Date(link.created_at.seconds * 1000).toLocaleDateString('id-ID') : 'N/A';
+                const shortUrl = `linkin.bid/?code=${link.short_code}`;
+
+                let actionButtons = `
+                    <button class="text-accent-purple hover:text-indigo-900 mr-3" onclick="handleViewAnalytics('${link.id}', '${link.title.replace(/'/g, "\\'")}')">Analitik</button>
+                    <button class="text-primary-linkinbid hover:text-indigo-900 mr-3" onclick="handleEditLink('${link.id}')">Edit</button>
+                    <button class="text-accent-red hover:text-red-700" onclick="handleDeleteLinkUI('${link.id}', '${link.title.replace(/'/g, "\\'")}')">Hapus</button>
+                `;
+                
+                // TAMBAHAN: Tombol Kelola Sub-Link hanya untuk tipe GROUP
+                if (link.type === 'GROUP') {
+                    actionButtons = `
+                        <button class="text-accent-blue hover:text-blue-700 mr-3 font-semibold" onclick="handleManageSubLinks('${link.id}', '${link.title.replace(/'/g, "\\'")}')">Kelola Sub-Link</button>
+                        ${actionButtons}
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-secondary-bg/50 transition duration-100">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm font-semibold text-gray-900">${link.title || 'Tanpa Judul'}</div>
+                            <div class="text-xs text-primary-linkinbid hover:underline cursor-pointer break-all" onclick="window.open('${shortUrl}', '_blank')">${shortUrl}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${linkClass}">
+                                ${linkType}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
+                            ${link.total_clicks || 0}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            ${createdDate}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            ${actionButtons}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            linksTableBody.innerHTML = rowsHtml;
+        }
+
+        // --- LOGIKA ANALITIK BARU ---
+        
+        function openAnalyticsModal() {
+            analyticsModal.classList.remove('hidden');
+            setTimeout(() => analyticsModal.classList.remove('opacity-0'), 10);
+        }
+
+        function closeAnalyticsModal() {
+            analyticsModal.classList.add('opacity-0');
+            setTimeout(() => analyticsModal.classList.add('hidden'), 300);
+        }
+
+        window.handleViewAnalytics = async (linkId, title) => {
+            analyticsModalTitle.textContent = `Analitik Klik untuk: ${title}`;
+            openAnalyticsModal();
+            
+            detailedClicksBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-gray-500">Memuat data analitik...</td></tr>';
+            noClicksMessage.classList.add('hidden');
+            
+            // Reset summaries
+            totalClicksSummary.textContent = '0';
+            uniqueClicksSummary.textContent = '0';
+            topSublinkSummary.textContent = 'N/A';
+
+            // Dapatkan referensi sub-koleksi 'clicks'
+            const clicksCollectionRef = collection(db, PUBLIC_LINKS_PATH, linkId, 'clicks');
+            
+            try {
+                // Query log klik terbaru (maksimum 50)
+                const clicksQuery = query(clicksCollectionRef, orderBy('timestamp', 'desc'), limit(50));
+                const snapshot = await getDocs(clicksQuery);
+
+                const clicks = [];
+                const ipAddresses = new Set();
+                const subLinkCounts = {};
+                
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    clicks.push(data);
+                    // Gunakan IP Address untuk menghitung Klik Unik (simulasi)
+                    ipAddresses.add(data.ip_address); 
+
+                    // Lacak Sub-Link yang diklik
+                    const subLinkId = data.sub_link_id || 'MAIN';
+                    subLinkCounts[subLinkId] = (subLinkCounts[subLinkId] || 0) + 1;
+                });
+
+                // 1. Dapatkan Link Utama untuk mencocokkan Sub-Link ID
+                const linkDocSnap = await getDoc(doc(db, PUBLIC_LINKS_PATH, linkId));
+                const linkData = linkDocSnap.data();
+                const subLinksMap = {};
+                if (linkData) {
+                    (linkData.sub_links || []).forEach(sub => {
+                        subLinksMap[sub.id] = sub.title;
+                    });
+                }
+                subLinksMap['MAIN'] = '(Link Utama/Shortener)';
+
+
+                // 2. Render Summaries
+                totalClicksSummary.textContent = linkData?.total_clicks || clicks.length; // Gunakan aggregate dari dokumen utama
+                uniqueClicksSummary.textContent = ipAddresses.size; // Klik unik berdasarkan IP (simulasi)
+
+                let topSubLink = 'N/A';
+                let maxCount = 0;
+                for (const id in subLinkCounts) {
+                    if (subLinkCounts[id] > maxCount && id !== 'MAIN') {
+                        maxCount = subLinkCounts[id];
+                        topSubLink = subLinksMap[id] || `ID: ${id}`;
+                    }
+                }
+                topSublinkSummary.textContent = topSubLink;
+
+
+                // 3. Render Detailed Log
+                detailedClicksBody.innerHTML = ''; // Hapus pesan loading
+
+                if (clicks.length === 0) {
+                    noClicksMessage.classList.remove('hidden');
+                    return;
+                }
+
+                clicks.forEach(click => {
+                    const timestamp = click.timestamp ? new Date(click.timestamp.seconds * 1000).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'medium' }) : 'N/A';
+                    const subLinkTitle = subLinksMap[click.sub_link_id] || click.sub_link_id || subLinksMap['MAIN'];
+                    // Ambil bagian penting dari User Agent (misalnya: OS dan Browser)
+                    const userAgentDisplay = click.user_agent ? click.user_agent.split(')')[0].replace('Mozilla/5.0 (', '').trim() : 'Unknown';
+                    const geo = click.geo_location ? `${click.geo_location.city}, ${click.geo_location.country}` : 'Simulasi';
+
+                    const row = detailedClicksBody.insertRow();
+                    row.className = 'hover:bg-gray-50';
+                    
+                    row.insertCell().innerHTML = `<div class="px-4 py-2 text-xs text-gray-800">${timestamp}</div>`;
+                    row.insertCell().innerHTML = `<div class="px-4 py-2 text-xs text-gray-600 truncate max-w-xs">${subLinkTitle}</div>`;
+                    row.insertCell().innerHTML = `<div class="px-4 py-2 text-xs text-gray-500">${userAgentDisplay}</div>`;
+                    row.insertCell().innerHTML = `<div class="px-4 py-2 text-xs text-gray-500">${geo}</div>`;
+                });
+
+            } catch (error) {
+                console.error("Error fetching analytics:", error);
+                detailedClicksBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-red-500">Gagal memuat log klik.</td></tr>';
+            }
+        };
+        
+        // --- LOGIKA CRUD LINK UTAMA ---
+        // (handleEditLink, confirmDelete, handleSaveLink tetap sama)
+        window.handleEditLink = async (linkId) => {
+            const linkRef = doc(db, PUBLIC_LINKS_PATH, linkId);
+            
+            try {
+                const docSnap = await getDoc(linkRef);
+                if (!docSnap.exists()) {
+                    alert('Link tidak ditemukan.');
+                    return;
+                }
+                
+                const data = docSnap.data();
+                openModal(true);
+                modalTitle.textContent = "Edit Link: " + data.title;
+                linkIdToEdit.value = linkId;
+                document.getElementById('link-title').value = data.title || '';
+                shortCodeInput.value = data.short_code || '';
+                linkTypeSelect.value = data.type;
+
+                if (data.type === 'SINGLE') {
+                    document.getElementById('target-url').value = data.target_url || '';
+                } else {
+                    document.getElementById('link-description').value = data.description || '';
+                }
+                
+                toggleLinkFields();
+                
+            } catch (error) {
+                console.error("Gagal mengambil data untuk edit:", error);
+            }
+        };
+
+        window.handleDeleteLinkUI = (linkId, title) => {
+            openDeleteModal(linkId, title);
+        };
+
+        async function confirmDelete() {
+            if (!currentLinkToDelete || !userId) return;
+
+            const linkId = currentLinkToDelete;
+            const linkRef = doc(db, PUBLIC_LINKS_PATH, linkId);
+
+            closeDeleteModal();
+
+            try {
+                await deleteDoc(linkRef);
+                alert(`Link berhasil dihapus.`);
+            } catch (error) {
+                console.error("Gagal menghapus link:", error);
+                alert(`Gagal menghapus link: ${error.message}`);
+            }
+        }
+
+
+        async function handleSaveLink(event) {
+            event.preventDefault();
+            formErrorMessage.classList.add('hidden');
+            
+            submitText.classList.add('hidden');
+            submitSpinner.classList.remove('hidden');
+            submitLinkBtn.disabled = true;
+
+            const linkId = linkIdToEdit.value;
+            const isEditing = linkId !== '';
+
+            const type = linkTypeSelect.value;
+            const title = document.getElementById('link-title').value.trim();
+            const shortCode = slugify(shortCodeInput.value); 
+            const targetUrl = document.getElementById('target-url').value.trim();
+            const description = document.getElementById('link-description').value.trim();
+
+            if (!title || !shortCode) {
+                displayError("Judul dan Short Code wajib diisi.");
+                return;
+            }
+
+            if (type === 'SINGLE' && !targetUrl) {
+                displayError("URL Tujuan Affiliate wajib diisi untuk Shortener.");
+                return;
+            }
+            
+            try {
+                let linkData = {
+                    user_id: userId,
+                    short_code: shortCode,
+                    type: type,
+                    title: title,
+                };
+                
+                if (type === 'SINGLE') {
+                    linkData.target_url = targetUrl;
+                    linkData.description = null;
+                    linkData.sub_links = null; 
+                } else { // GROUP
+                    linkData.description = description;
+                    linkData.target_url = null;
+                }
+
+                if (!isEditing) {
+                    // MODE TAMBAH BARU (ADD)
+                    linkData.total_clicks = 0;
+                    linkData.created_at = serverTimestamp();
+                    linkData.custom_url_enabled = shortCodeInput.value.toLowerCase() !== generateRandomShortCode().toLowerCase();
+                    
+                    if (type === 'GROUP') {
+                         linkData.sub_links = [
+                            { id: generateUniqueId(), title: "Contoh Link 1 (Tokopedia)", url: "https://www.tokopedia.com", clicks: 0, enabled: true, order: 1 },
+                            { id: generateUniqueId(), title: "Contoh Link 2 (Shopee)", url: "https://shopee.co.id", clicks: 0, enabled: true, order: 2 }
+                        ];
+                    }
+
+                    await addDoc(collection(db, PUBLIC_LINKS_PATH), linkData);
+                    alert(`Link LinkinBid tipe ${type} berhasil dibuat! Short Code: ${shortCode}`);
+                } else {
+                    // MODE EDIT (UPDATE)
+                    const linkRef = doc(db, PUBLIC_LINKS_PATH, linkId);
+                    await updateDoc(linkRef, linkData);
+                    alert(`Link LinkinBid "${title}" berhasil diperbarui!`);
+                }
+
+                closeModal();
+
+            } catch (error) {
+                console.error("Kesalahan saat menyimpan link:", error);
+                displayError(`Gagal menyimpan link: ${error.message}`);
+            } finally {
+                submitText.classList.remove('hidden');
+                submitSpinner.classList.add('hidden');
+                submitLinkBtn.disabled = false;
+            }
+        }
+        
+        function displayError(message) {
+            formErrorMessage.textContent = message;
+            formErrorMessage.classList.remove('hidden');
+            submitText.classList.remove('hidden');
+            submitSpinner.classList.add('hidden');
+            submitLinkBtn.disabled = false;
+        }
+
+        // --- LOGIKA MANAJEMEN SUB-LINK ---
+
+        window.handleManageSubLinks = async (groupId, groupTitle) => {
+            currentGroupLinkDocRef = doc(db, PUBLIC_LINKS_PATH, groupId);
+            subLinkModalTitle.textContent = `Kelola Sub-Link untuk: ${groupTitle}`;
+            currentGroupIdInput.value = groupId;
+
+            // Dapatkan data Sub-Link secara real-time
+            onSnapshot(currentGroupLinkDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    // Pastikan sub_links adalah array dan tambahkan properti 'order' jika belum ada
+                    let subLinks = data.sub_links || [];
+                    
+                    // Assign order jika belum ada (untuk kasus data lama)
+                    subLinks = subLinks.map((link, index) => ({
+                        ...link,
+                        order: link.order !== undefined ? link.order : index + 1
+                    }));
+
+                    currentSubLinksData = subLinks.sort((a, b) => a.order - b.order);
+                    renderSubLinks(currentSubLinksData);
+                } else {
+                    renderSubLinks([]);
+                }
+            }, (error) => {
+                console.error("Error fetching sub-links:", error);
+                renderSubLinks([]);
+            });
+
+            // Reset form dan buka modal
+            resetSubLinkForm();
+            subLinkModal.classList.remove('hidden');
+            setTimeout(() => subLinkModal.classList.remove('opacity-0'), 10);
+        };
+
+        function closeSubLinkModal() {
+            subLinkModal.classList.add('opacity-0');
+            setTimeout(() => subLinkModal.classList.add('hidden'), 300);
+            // Hentikan listener onSnapshot jika diperlukan, tapi karena kita memakai listener pada dokumen induk, ini sudah efisien.
+        }
+
+        function renderSubLinks(links) {
+            subLinkList.innerHTML = ''; // Bersihkan daftar
+            
+            if (links.length === 0) {
+                subLinkList.innerHTML = `<p class="text-sm text-gray-500 p-4 bg-gray-100 rounded-lg" id="sub-link-list-empty">Belum ada Sub-Link. Tambahkan di formulir sebelah kiri.</p>`;
+                return;
+            }
+
+            links.forEach(link => {
+                const statusClass = link.enabled ? 'bg-accent-green/10 text-accent-green' : 'bg-gray-400/10 text-gray-500';
+                const statusText = link.enabled ? 'Aktif' : 'Nonaktif';
+                
+                const listItem = document.createElement('div');
+                listItem.className = "bg-white p-3 rounded-lg shadow border border-gray-100 flex items-center justify-between transition hover:bg-gray-50";
+                listItem.draggable = true;
+                listItem.setAttribute('data-id', link.id);
+                
+                listItem.innerHTML = `
+                    <div class="flex items-center space-x-3 w-4/5">
+                        <span class="drag-handle text-gray-400 hover:text-gray-600">
+                             <!-- Drag Icon -->
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"></path></svg>
+                        </span>
+                        <div>
+                            <p class="font-semibold text-sm">${link.title}</p>
+                            <a href="${link.url}" target="_blank" class="text-xs text-primary-linkinbid/80 hover:underline truncate block max-w-full">${link.url}</a>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-0.5 text-xs font-medium rounded-full ${statusClass}">${statusText}</span>
+                        <button class="text-accent-blue hover:text-blue-700 p-1 rounded-md" onclick="editSubLink('${link.id}')">
+                            <!-- Edit Icon -->
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-7-7l4 4m-4-4l-9 9m9-9h-4m4 0h4m-4 0v4m0-4h4"></path></svg>
+                        </button>
+                        <button class="text-accent-red hover:text-red-700 p-1 rounded-md" onclick="deleteSubLink('${link.id}', '${link.title.replace(/'/g, "\\'")}')">
+                            <!-- Delete Icon -->
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.86 11.14A2 2 0 0116.14 20H7.86a2 2 0 01-1.99-1.86L5 7m1 0h12m-6 4v6m-2-6v6m4-6v6"></path></svg>
+                        </button>
+                    </div>
+                `;
+                subLinkList.appendChild(listItem);
+            });
+            
+            setupDragAndDrop();
+        }
+
+        function resetSubLinkForm() {
+            document.getElementById('sub-link-form').reset();
+            currentSubLinkIdInput.value = '';
+            subLinkFormTitle.textContent = 'Tambah Sub-Link Baru';
+            subLinkSubmitText.textContent = 'Tambah Link';
+            subLinkCancelEditBtn.classList.add('hidden');
+        }
+
+        window.editSubLink = (subLinkId) => {
+            const link = currentSubLinksData.find(l => l.id === subLinkId);
+            if (!link) return;
+
+            // Isi Form
+            currentSubLinkIdInput.value = link.id;
+            subLinkTitleInput.value = link.title;
+            subLinkUrlInput.value = link.url;
+            subLinkEnabledInput.checked = link.enabled;
+
+            // Ubah UI Form menjadi mode Edit
+            subLinkFormTitle.textContent = `Edit Sub-Link: ${link.title.substring(0, 20)}...`;
+            subLinkSubmitText.textContent = 'Simpan Perubahan';
+            subLinkCancelEditBtn.classList.remove('hidden');
+        };
+        
+        window.deleteSubLink = (subLinkId, title) => {
+            if (!confirm(`Apakah Anda yakin ingin menghapus sub-link "${title}"?`)) return;
+
+            const updatedLinks = currentSubLinksData.filter(l => l.id !== subLinkId);
+            
+            saveSubLinksToFirestore(updatedLinks);
+        };
+        
+        document.getElementById('sub-link-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const isEditing = currentSubLinkIdInput.value !== '';
+            const subLinkId = isEditing ? currentSubLinkIdInput.value : generateUniqueId();
+            const order = isEditing ? currentSubLinksData.find(l => l.id === subLinkId).order : (currentSubLinksData.length + 1);
+
+            const newLink = {
+                id: subLinkId,
+                title: subLinkTitleInput.value.trim(),
+                url: subLinkUrlInput.value.trim(),
+                enabled: subLinkEnabledInput.checked,
+                clicks: isEditing ? (currentSubLinksData.find(l => l.id === subLinkId).clicks || 0) : 0,
+                order: order,
+            };
+
+            let updatedLinks;
+            if (isEditing) {
+                // Update link yang sudah ada
+                updatedLinks = currentSubLinksData.map(l => l.id === subLinkId ? newLink : l);
+            } else {
+                // Tambah link baru ke array
+                updatedLinks = [...currentSubLinksData, newLink];
+            }
+
+            saveSubLinksToFirestore(updatedLinks);
+            resetSubLinkForm();
+        });
+
+        subLinkCancelEditBtn.addEventListener('click', resetSubLinkForm);
+
+
+        // FUNGSI UTAMA UNTUK MENYIMPAN PERUBAHAN KE FIRESTORE
+        function saveSubLinksToFirestore(updatedLinks) {
+            if (!currentGroupLinkDocRef) return;
+            
+            // Re-order links agar properti 'order' sesuai dengan indeks array
+            const finalLinks = updatedLinks.map((link, index) => ({
+                ...link,
+                order: index + 1
+            }));
+
+            // Lakukan update pada dokumen Group Link induk
+            updateDoc(currentGroupLinkDocRef, {
+                sub_links: finalLinks
+            }).then(() => {
+                console.log("Sub-link berhasil diperbarui.");
+            }).catch(error => {
+                console.error("Gagal menyimpan sub-link:", error);
+                alert("Gagal menyimpan sub-link. Periksa konsol.");
+            });
+        }
+        
+        // --- LOGIKA DRAG & DROP UNTUK PENGURUTAN ---
+
+        let dragSrcEl = null;
+
+        function handleDragStart(e) {
+            this.classList.add('dragging');
+            dragSrcEl = this;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault(); // Memungkinkan drop
+            }
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDragEnter(e) {
+            this.classList.add('hover:bg-indigo-100');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('hover:bg-indigo-100');
+        }
+
+        function handleDrop(e) {
+            e.stopPropagation();
+            
+            if (dragSrcEl !== this) {
+                // Dapatkan ID dari elemen yang ditarik dan yang dituju
+                const dragId = dragSrcEl.getAttribute('data-id');
+                const dropId = this.getAttribute('data-id');
+
+                // Temukan indeks di array data saat ini
+                const dragIndex = currentSubLinksData.findIndex(l => l.id === dragId);
+                const dropIndex = currentSubLinksData.findIndex(l => l.id === dropId);
+
+                if (dragIndex !== -1 && dropIndex !== -1) {
+                    // Pindahkan elemen dalam array data
+                    const itemToMove = currentSubLinksData.splice(dragIndex, 1)[0];
+                    currentSubLinksData.splice(dropIndex, 0, itemToMove);
+
+                    // Simpan array yang sudah diurutkan ke Firestore
+                    saveSubLinksToFirestore(currentSubLinksData);
+                }
+            }
+
+            this.classList.remove('hover:bg-indigo-100');
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+        }
+
+        function setupDragAndDrop() {
+            const listItems = subLinkList.querySelectorAll('[data-id]');
+            listItems.forEach(item => {
+                item.removeEventListener('dragstart', handleDragStart);
+                item.removeEventListener('dragenter', handleDragEnter);
+                item.removeEventListener('dragover', handleDragOver);
+                item.removeEventListener('dragleave', handleDragLeave);
+                item.removeEventListener('drop', handleDrop);
+                item.removeEventListener('dragend', handleDragEnd);
+
+                item.addEventListener('dragstart', handleDragStart, false);
+                item.addEventListener('dragenter', handleDragEnter, false);
+                item.addEventListener('dragover', handleDragOver, false);
+                item.addEventListener('dragleave', handleDragLeave, false);
+                item.addEventListener('drop', handleDrop, false);
+                item.addEventListener('dragend', handleDragEnd, false);
+            });
+        }
+
+        // EVENT LISTENERS UTAMA
+        
+        window.onload = initFirebase;
+        createNewLinkBtn.addEventListener('click', () => openModal(false));
+        closeModalBtn.addEventListener('click', closeModal);
+        linkTypeSelect.addEventListener('change', toggleLinkFields);
+        newLinkForm.addEventListener('submit', handleSaveLink);
+        cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+        confirmDeleteBtn.addEventListener('click', confirmDelete);
+        generateSlugBtn.addEventListener('click', () => { shortCodeInput.value = generateRandomShortCode(); });
+        document.getElementById('link-title').addEventListener('input', (e) => {
+            if (linkIdToEdit.value === '' && (!shortCodeInput.value || shortCodeInput.value === generateRandomShortCode())) {
+                shortCodeInput.value = slugify(e.target.value);
+            }
+        });
+        
+        // Event Listener Modal Sub-Link
+        closeSubLinkModalBtn.addEventListener('click', closeSubLinkModal);
+
+        // Event Listener Modal Analytics
+        closeAnalyticsModalBtn.addEventListener('click', closeAnalyticsModal);
+        
+    </script>
+</body>
+</html>
